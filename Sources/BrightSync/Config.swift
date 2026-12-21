@@ -32,7 +32,7 @@ struct Config {
     /// installed app bundle owns that identifier, so its standard defaults
     /// already land there; an unbundled dev build (swift run) has no bundle
     /// identifier and must address the domain explicitly.
-    static let defaults: UserDefaults =
+    @MainActor static let defaults: UserDefaults =
         Bundle.main.bundleIdentifier == brightsyncID
             ? .standard
             : UserDefaults(suiteName: brightsyncID) ?? .standard
@@ -40,7 +40,7 @@ struct Config {
     /// Seeds the registration domain so unset keys read as their defaults
     /// (for both fromDefaults and the Settings window's bindings) without
     /// persisting anything.
-    static func registerDefaults() {
+    @MainActor static func registerDefaults() {
         defaults.register(defaults: [
             minKey: 0.0,
             maxKey: 100.0,
@@ -51,7 +51,7 @@ struct Config {
         ])
     }
 
-    static func fromDefaults() throws -> Config {
+    @MainActor static func fromDefaults() throws -> Config {
         let config = Config(
             min: defaults.double(forKey: minKey),
             max: defaults.double(forKey: maxKey),
@@ -88,19 +88,13 @@ struct Config {
     }
 }
 
-private let logTimestampFormatter: ISO8601DateFormatter = {
-    let formatter = ISO8601DateFormatter()
-    formatter.formatOptions = [.withInternetDateTime]
-    return formatter
-}()
-
 private let systemLogger = Logger(subsystem: brightsyncID, category: "daemon")
 
 /// Logs to stdout for foreground runs and to the unified log for the login
 /// item, whose stdout goes nowhere. Messages are marked public - nothing
 /// sensitive is logged and redacted lines are useless for debugging.
 func log(_ message: String) {
-    print("\(logTimestampFormatter.string(from: Date())) \(message)")
+    print("\(Date().ISO8601Format()) \(message)")
     fflush(stdout)
     systemLogger.notice("\(message, privacy: .public)")
 }

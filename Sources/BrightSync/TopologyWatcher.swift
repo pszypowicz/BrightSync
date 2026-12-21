@@ -13,13 +13,14 @@ import IOKit
 /// IOKit notifications are Mach messages dispatched directly to the main
 /// queue - no WindowServer session involved, which is why they reach a
 /// launchd agent while the CG reconfiguration callback does not.
+@MainActor
 enum TopologyWatcher {
     /// kIOMessageSystemHasPoweredOn (IOKit/IOMessage.h).
     private static let systemHasPoweredOn: UInt32 = 0xE000_0300
 
     // Touched only on the main queue.
-    nonisolated(unsafe) private static var lidClosed = false
-    nonisolated(unsafe) private static var rootDomain: io_service_t = 0
+    private static var lidClosed = false
+    private static var rootDomain: io_service_t = 0
 
     static func start() {
         DispatchQueue.main.async {
@@ -84,11 +85,11 @@ enum TopologyWatcher {
 }
 
 private let powerMessageCallback: IOServiceInterestCallback = { _, _, type, _ in
-    TopologyWatcher.handlePowerMessage(type)
+    MainActor.assumeIsolated { TopologyWatcher.handlePowerMessage(type) }
 }
 
 private let displayServiceCallback: IOServiceMatchingCallback = { _, iterator in
-    TopologyWatcher.drain(iterator)
+    MainActor.assumeIsolated { TopologyWatcher.drain(iterator) }
     log("topology: display service change")
     SyncEngine.shared?.scheduleRescan()
 }

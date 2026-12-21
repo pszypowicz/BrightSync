@@ -4,6 +4,7 @@ import AppKit
 /// engine and its watchers, applies settings changes live, and opens the
 /// Settings window on reopen - the escape hatch when the menu bar icon is
 /// hidden.
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Keys that feed the engine or the shell, observed for live application.
     private static let observedKeys = [

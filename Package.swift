@@ -15,7 +15,7 @@ let package = Package(
                 "CPrivateAPIs",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ],
-            swiftSettings: [.swiftLanguageMode(.v5)],
+            swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [.linkedFramework("IOKit")],
             plugins: [.plugin(name: "BuildMetadata")]
         ),

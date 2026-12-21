@@ -16,25 +16,25 @@ enum DisplayServices {
     typealias RegisterFn = @convention(c) (CGDirectDisplayID, CGDirectDisplayID, CFNotificationCallback) -> Int32
     typealias UnregisterFn = @convention(c) (CGDirectDisplayID, CGDirectDisplayID) -> Int32
 
-    private static let handle: UnsafeMutableRawPointer? = dlopen(
-        "/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY
-    )
+    static let (getBrightness, setBrightness, canChangeBrightness,
+                registerForBrightnessChanges, unregisterForBrightnessChanges) = {
+        let handle = dlopen(
+            "/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY
+        )
 
-    private static func symbol<T>(_ name: String, as _: T.Type) -> T? {
-        guard let handle, let pointer = dlsym(handle, name) else { return nil }
-        return unsafeBitCast(pointer, to: T.self)
-    }
+        func symbol<T>(_ name: String, as _: T.Type) -> T? {
+            guard let handle, let pointer = dlsym(handle, name) else { return nil }
+            return unsafeBitCast(pointer, to: T.self)
+        }
 
-    static let getBrightness = symbol(
-        "DisplayServicesGetBrightness", as: GetBrightnessFn.self)
-    static let setBrightness = symbol(
-        "DisplayServicesSetBrightness", as: SetBrightnessFn.self)
-    static let canChangeBrightness = symbol(
-        "DisplayServicesCanChangeBrightness", as: CanChangeBrightnessFn.self)
-    static let registerForBrightnessChanges = symbol(
-        "DisplayServicesRegisterForBrightnessChangeNotifications", as: RegisterFn.self)
-    static let unregisterForBrightnessChanges = symbol(
-        "DisplayServicesUnregisterForBrightnessChangeNotifications", as: UnregisterFn.self)
+        return (
+            symbol("DisplayServicesGetBrightness", as: GetBrightnessFn.self),
+            symbol("DisplayServicesSetBrightness", as: SetBrightnessFn.self),
+            symbol("DisplayServicesCanChangeBrightness", as: CanChangeBrightnessFn.self),
+            symbol("DisplayServicesRegisterForBrightnessChangeNotifications", as: RegisterFn.self),
+            symbol("DisplayServicesUnregisterForBrightnessChangeNotifications", as: UnregisterFn.self)
+        )
+    }()
 
     /// Current brightness of the display, 0.0-1.0, or nil if unavailable.
     static func brightness(of display: CGDirectDisplayID) -> Double? {
