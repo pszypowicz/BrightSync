@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "BrightSync",
-    platforms: [.macOS("26.0")],
+    platforms: [.macOS("27.3")],
     dependencies: [
         .package(url: "https://github.com/apple/swift-argument-parser", from: "1.5.0"),
     ],

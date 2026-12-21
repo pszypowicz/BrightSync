@@ -5,25 +5,23 @@
 Mirror the built-in display brightness of an Apple Silicon Mac to external
 displays over DDC/CI.
 
-> **Beta**: BrightSync is pre-1.0. Backward compatibility is not guaranteed
-> until version 1.0.0 is reached.
+Change the brightness with the keyboard or Control Center, or let the ambient
+light sensor change it. Every connected external display with DDC support
+follows immediately. BrightSync is a small menu bar app. It follows the
+built-in brightness through the same notification that the system UI uses,
+and sends the mapped luminance straight to the display over I2C. The settings
+are behind the sun icon in the menu bar, and you can hide that icon. Changes
+apply immediately.
 
-Change brightness with the keyboard, Control Center, or let the ambient light
-sensor do it - every connected DDC-capable external display follows
-immediately. A small menu bar app, no polling: it receives the same
-notification the system UI uses and pushes the mapped luminance straight to
-the display over I2C. Settings live behind the sun icon in the menu bar
-(which you can hide); changes apply immediately.
-
-Clamshell mode is covered too: with the lid closed the daemon handles the
-brightness keys itself and shows a brightness overlay, so the keys keep
-working exactly as they do on the built-in display (see
-[Clamshell mode](#clamshell-mode)).
+BrightSync also works in clamshell mode. When the lid is closed, BrightSync
+handles the brightness keys itself and shows a brightness overlay. The keys
+work the same as they do on the built-in display. See
+[Clamshell mode](#clamshell-mode).
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Resources/images/how-it-works-dark.svg">
-    <img src="Resources/images/how-it-works-light.svg" width="830" alt="Animation: a laptop and an external display kept at the same brightness - a brightness key on the laptop drives both, and the ambient light sensor drives both together">
+    <img src="Resources/images/how-it-works-light.svg" width="830" alt="Animation of a laptop and an external display at the same brightness. A brightness key on the laptop changes both. The ambient light sensor also changes both.">
   </picture>
 </p>
 
@@ -33,40 +31,41 @@ working exactly as they do on the built-in display (see
 brew install --cask pszypowicz/tap/bright-sync
 ```
 
-Or grab the `.dmg` from the
+You can also download the `.dmg` from the
 [latest release](https://github.com/pszypowicz/BrightSync/releases/latest)
 and drag BrightSync into Applications.
 
-Either way, enable launch at login with the toggle in Settings (or under
-System Settings > General > Login Items & Extensions - both control the same
-macOS-managed state). Grant the app Accessibility when prompted so the
-clamshell brightness keys work.
+After you install, turn on launch at login with the toggle in Settings. The
+toggle in System Settings > General > Login Items & Extensions controls the
+same state. When macOS asks for Accessibility access, grant it. The clamshell
+brightness keys need it.
 
-To build and install from source instead:
+To build and install from source, run:
 
 ```sh
 scripts/install-app.sh
 ```
 
-This signs with a "Developer ID Application" identity from your keychain;
-pass `--sign <substring>` to pick another certificate, or `--sign adhoc`
-for an unsigned build.
+The script signs the app with a "Developer ID Application" identity from your
+keychain. To use a different certificate, pass `--sign <substring>`. For an ad
+hoc signed build, pass `--sign adhoc`.
 
-The app executable doubles as the `brightsync` command. A Homebrew install
-puts it on your PATH for you (and `brew uninstall` takes it away again). If
-you dragged the app in from the DMG instead, open Settings (menu bar icon >
-Settings…) and use **Command-Line Tool > Install** - it symlinks
-`brightsync` into `/opt/homebrew/bin` or `~/.local/bin`, so no `sudo`. The
-same button removes it.
+The app executable is also the `brightsync` command. A Homebrew install puts
+it on your PATH, and `brew uninstall` removes it. If you installed from the
+DMG, open Settings (menu bar icon > Settings…) and click
+**Command-Line Tool > Install**. This makes a symlink to `brightsync` in
+`/opt/homebrew/bin` or `~/.local/bin`, so it does not need `sudo`. The same
+button removes the symlink.
 
-The daemon logs to the unified log:
+BrightSync writes to the unified log. To watch it, run:
 
 ```sh
 log stream --predicate 'subsystem == "cz.szypowi.brightsync"'
 ```
 
-Run `brightsync --verbose` in a terminal instead if you want to watch it
-work.
+To see the output in a terminal instead, quit the menu bar app and run
+`brightsync --verbose`. That command starts its own copy of the app, and two
+copies write to the same displays.
 
 ## Usage
 
@@ -80,109 +79,127 @@ brightsync --set-external 40   write luminance percent (0-100) to all
 brightsync --help              all flags
 ```
 
-Opening the app while it is already running shows the Settings window - the
-escape hatch when the menu bar icon is hidden.
+If you open the app while it is already running, it shows the Settings window.
+When the menu bar icon is hidden, use this to get to Settings.
 
 ## Configuration
 
-The Settings window (menu bar icon > Settings…) covers launch at login,
-hiding the menu bar icon, clamshell brightness keys, and the brightness
-mapping curve. It is a plain view over the `cz.szypowi.brightsync` defaults
-domain, so scripting works the same way and changes apply immediately, no
-restart needed:
+The Settings window (menu bar icon > Settings…) controls launch at login, the
+menu bar icon, the clamshell brightness keys, and the brightness mapping
+curve. macOS manages launch at login, so only Settings and System Settings
+can change it. The other values live in the `cz.szypowi.brightsync` defaults
+domain. You can change them with `defaults` from a script, and the changes
+apply immediately without a restart. For example:
 
 ```sh
 defaults write cz.szypowi.brightsync min -float 10
 defaults write cz.szypowi.brightsync gamma -float 1.4
 ```
 
-Inspect with `defaults read cz.szypowi.brightsync`, reset a key with
-`defaults delete cz.szypowi.brightsync <key>`. The keys:
+To see the values, run `defaults read cz.szypowi.brightsync`. To reset a key,
+run `defaults delete cz.szypowi.brightsync <key>`. These are the keys:
 
-- `min` / `max` (`-float`) - external luminance range (0-100) mapped to
-  internal brightness 0..1. Raise `min` if the external display gets too
-  dark at the low end.
-- `gamma` (`-float`) - curve exponent applied to the internal brightness
-  before mapping. Values above 1 keep the external display dimmer in the
-  midrange; below 1 keep it brighter.
-- `intervalMs` (`-int`) - minimum gap between DDC writes. Brightness changes
-  arrive in bursts (macOS ramps smoothly), so writes are coalesced to the
-  most recent value at this rate. Raise it if your display is flaky under
-  rapid DDC traffic. No UI - defaults only.
-- `clamshellKeys` (`-bool`) - handle the brightness keys while the lid is
-  closed (default `true`, see [Clamshell mode](#clamshell-mode)).
-- `showMenuBarIcon` (`-bool`) - show the sun icon in the menu bar (default
-  `true`).
+- `min` and `max` (`-float`) set the external luminance range (0-100) that
+  the internal brightness 0..1 maps to. If the external display gets too dark
+  at the low end, raise `min`.
+- `gamma` (`-float`) is the curve exponent that BrightSync applies to the
+  internal brightness before the mapping. Values above 1 keep the external
+  display dimmer in the midrange. Values below 1 keep it brighter.
+- `intervalMs` (`-int`) is the wait in milliseconds after each write of a
+  brightness change. Brightness changes arrive in bursts because macOS ramps
+  the brightness smoothly. BrightSync sends only the most recent value at
+  this rate. If your display is unreliable under rapid DDC traffic, raise
+  this value. The default is 50. If the value is below 10, BrightSync does
+  not start. Settings has no control for this key, so use `defaults` to
+  change it.
+- `clamshellKeys` (`-bool`) makes BrightSync handle the brightness keys while
+  the lid is closed. The default is `true`. See
+  [Clamshell mode](#clamshell-mode).
+- `showMenuBarIcon` (`-bool`) shows the sun icon in the menu bar. The default
+  is `true`.
 
 ## Clamshell mode
 
-With the lid closed the built-in panel goes offline and macOS ignores the
-brightness keys. The daemon covers this itself - an event tap picks up the
-brightness keys, steps
-a virtual brightness through the same mapping curve, writes it to the
-external displays, and shows a short-lived overlay: a sun icon that
-distinguishes brightening from darkening plus the luminance percentage,
-drawn with Liquid Glass on macOS 26. Option+Shift+key gives fine quarter
-steps, matching the built-in display. Opening the lid hands the keys
-straight back to macOS.
+When the lid is closed, the built-in panel goes offline and macOS ignores the
+brightness keys. BrightSync handles the keys itself with an event tap (a hook
+that receives keyboard events). Each key press steps a virtual brightness
+through the same mapping curve, and BrightSync writes the result to the
+external displays. Option+Shift+key gives fine quarter steps, the same as on
+the built-in display.
 
-- Requires the Accessibility permission (System Settings > Privacy &
-  Security > Accessibility). The daemon prompts on first start and picks the
-  grant up the moment it is made; everything else works without it.
-- When building from source, sign with a stable identity (the default
-  Developer ID, or a self-signed code-signing certificate) - macOS ties the
-  Accessibility grant to the signature, so ad-hoc rebuilds have to be
-  re-approved every time.
-- If a display macOS controls natively is online (Apple Studio Display, Pro
-  Display XDR), key presses are passed through even in clamshell so native
-  control keeps working.
-- The starting value is the last brightness seen before the lid closed; when
-  the daemon starts already in clamshell it is derived from the luminance
+A short overlay shows a sun icon and the luminance percentage. The icon shows
+whether the brightness went up or down, and the overlay uses Liquid Glass.
+When you open the lid, macOS controls the keys again.
+
+- Clamshell mode needs the Accessibility permission (System Settings >
+  Privacy & Security > Accessibility). BrightSync asks for it on first start
+  and uses the grant as soon as you give it. All other features work without
+  it.
+- If you build from source, sign with a stable identity, such as the default
+  Developer ID or a self-signed code-signing certificate. macOS ties the
+  Accessibility grant to the signature, so you must approve each ad-hoc build
+  again.
+- Some displays have native macOS control, such as the Apple Studio Display
+  and Pro Display XDR. If one of them is online, BrightSync passes the key
+  presses through to macOS, also in clamshell mode.
+- The starting value is the last brightness before the lid closed. If
+  BrightSync starts with the lid already closed, it uses the luminance that
   the display reports.
 
 ## Requirements and limitations
 
-- Apple Silicon and macOS 26 or newer. The DDC transport used here is the
-  Apple DCP I2C service; Intel Macs need a different mechanism (see
-  [ddcctl](https://github.com/kfix/ddcctl)).
-- The display must have DDC/CI enabled (usually an OSD menu setting, on by
-  default on most displays).
-- Direct HDMI/DisplayPort/USB-C connections work; DisplayLink docks do not
-  pass DDC, and some hubs/KVMs are unreliable.
-- Apple displays (Studio Display, Pro Display XDR) are controlled natively by
-  macOS and are ignored by this tool.
+- An Apple Silicon Mac with macOS 27.3 or newer. BrightSync sends DDC through
+  the Apple DCP I2C service. Intel Macs need a different mechanism, such as
+  [ddcctl](https://github.com/kfix/ddcctl).
+- The display must have DDC/CI enabled. This is usually a setting in the
+  on-screen menu of the display, and most displays have it on by default.
+- Direct HDMI, DisplayPort, and USB-C connections work. DisplayLink docks do
+  not pass DDC, and some hubs and KVM switches are unreliable.
+- macOS controls Apple displays (Studio Display, Pro Display XDR) natively,
+  and BrightSync ignores them.
 - All external displays receive the same mapped value.
-- Uses private macOS APIs (DisplayServices brightness notifications,
-  IOAVService I2C), the same ones the popular brightness utilities build on.
+- BrightSync uses private macOS APIs (DisplayServices brightness
+  notifications and IOAVService I2C). The popular brightness utilities use
+  the same APIs.
 
 ## How it works
 
-1. `DisplayServicesRegisterForBrightnessChangeNotifications` (private
-   DisplayServices.framework, resolved at runtime) delivers a callback with
-   the new built-in brightness whenever it changes, whatever the source.
-2. The value is mapped through `min + (max - min) * value^gamma` and scaled to
-   the luminance range the display reports.
+1. `DisplayServicesRegisterForBrightnessChangeNotifications` delivers a
+   callback with the new built-in brightness each time it changes, from any
+   source. The function is in the private DisplayServices.framework, and
+   BrightSync resolves it at runtime.
+2. BrightSync maps the value through `min + (max - min) * value^gamma` and
+   scales it to the luminance range that the display reports.
 3. `IOAVServiceWriteI2C` (IOKit) writes the DDC/CI luminance VCP (0x10) to
    every `DCPAVServiceProxy` IORegistry entry located `External`.
-4. Display hotplug, sleep/wake, and clamshell transitions trigger a debounced
-   re-discovery and re-sync, driven by IOKit notifications: general-interest
-   messages from `IOPMrootDomain` (lid state via `AppleClamshellState`, wake
-   from sleep) and first-match/terminate events for `DCPAVServiceProxy`
-   (display attach/detach).
-5. In clamshell mode (no built-in display online) an active CGEvent tap
-   captures the brightness key events, a virtual brightness is stepped
-   through the same mapping, and the daemon draws a short-lived overlay with
-   the step direction and percentage.
+4. Display hotplug, sleep and wake, and clamshell transitions start a
+   debounced re-discovery and re-sync. IOKit notifications drive this.
+   General-interest messages from `IOPMrootDomain` report the lid state
+   (through `AppleClamshellState`) and wake from sleep. First-match and
+   terminate events for `DCPAVServiceProxy` report display attach and
+   detach.
+5. Displays that wake from sleep or reconnect can drop the first write. For
+   this reason, BrightSync opens a settle window (a short period of read-back
+   checks). It opens one at startup, after a settings change, and after each
+   re-discovery. It also opens one after a display starts to reject writes.
+   In this window, BrightSync makes up to ten checks about one second apart.
+   Each check reads the luminance back. If the display did not keep the
+   value, BrightSync writes it again. A display that does not answer reads
+   gets the value again at each check.
+6. In clamshell mode (no built-in display online), an active CGEvent tap
+   captures the brightness key events. BrightSync steps a virtual brightness
+   through the same mapping and draws a short overlay with the step
+   direction and percentage.
 
 ## Acknowledgments
 
-The DDC/CI-over-DCP technique comes from
-[m1ddc](https://github.com/waydabber/m1ddc), the DisplayServices
-notification approach from
+The DDC/CI-over-DCP technique comes from the
+[m1ddc](https://github.com/waydabber/m1ddc) tool. The DisplayServices
+notification approach comes from the
 [MonitorControl](https://github.com/MonitorControl/MonitorControl) and
-[Lunar](https://github.com/alin23/Lunar), and the IOKit lid and hotplug
-notification approach from Lunar. If you want a GUI and per-display
-control, use those excellent apps instead.
+[Lunar](https://github.com/alin23/Lunar) apps. The IOKit lid and hotplug
+notification approach also comes from Lunar. If you want a GUI and
+per-display control, use those excellent apps instead.
 
 ## License
 
