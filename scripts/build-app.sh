@@ -17,7 +17,7 @@ Options:
                      TCC grants like Accessibility survive rebuilds). No
                      fallback: a missing match is a hard error, never a
                      silently different signature. Pass "adhoc" for an
-                     unsigned local build.
+                     ad hoc signed local build.
   -h, --help         Show this help.
 
 Example:
@@ -74,7 +74,7 @@ else
   if [[ -z "$identity" ]]; then
     echo "error: no codesigning identity matching '$sign'" >&2
     echo "List identities with: security find-identity -v -p codesigning" >&2
-    echo "Pick one with --sign <substring>, or --sign adhoc for an unsigned dev build." >&2
+    echo "Pick one with --sign <substring>, or --sign adhoc for an ad hoc signed dev build." >&2
     exit 1
   fi
   # --timestamp: notarization requires a secure timestamp.

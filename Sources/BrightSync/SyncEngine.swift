@@ -8,8 +8,9 @@ import Foundation
 ///
 /// Brightness change notifications arrive in bursts (macOS ramps brightness
 /// smoothly, so one key press yields many events). Writes are coalesced: only
-/// the most recent value is kept, and consecutive DDC transactions are spaced
-/// by at least `intervalMs` so the I2C bus is never flooded.
+/// the most recent value is kept, and each brightness-event write is followed
+/// by an `intervalMs` pause so a burst does not flood the I2C bus. Settle
+/// rewrites are not paced by `intervalMs`.
 ///
 /// In clamshell mode there is nothing to mirror - the built-in panel is
 /// offline and macOS drops brightness key presses entirely - so the engine

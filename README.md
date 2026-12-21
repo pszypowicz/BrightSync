@@ -7,10 +7,11 @@ displays over DDC/CI.
 
 Change the brightness with the keyboard or Control Center, or let the ambient
 light sensor change it. Every connected external display with DDC support
-follows immediately. BrightSync is a small menu bar app that does no polling.
-It receives the same notification that the system UI uses and sends the mapped
-luminance straight to the display over I2C. The settings are behind the sun
-icon in the menu bar, and you can hide that icon. Changes apply immediately.
+follows immediately. BrightSync is a small menu bar app. It follows the
+built-in brightness through the same notification that the system UI uses,
+and sends the mapped luminance straight to the display over I2C. The settings
+are behind the sun icon in the menu bar, and you can hide that icon. Changes
+apply immediately.
 
 BrightSync also works in clamshell mode. When the lid is closed, BrightSync
 handles the brightness keys itself and shows a brightness overlay. The keys
@@ -46,8 +47,8 @@ scripts/install-app.sh
 ```
 
 The script signs the app with a "Developer ID Application" identity from your
-keychain. To use a different certificate, pass `--sign <substring>`. For an
-unsigned build, pass `--sign adhoc`.
+keychain. To use a different certificate, pass `--sign <substring>`. For an ad
+hoc signed build, pass `--sign adhoc`.
 
 The app executable is also the `brightsync` command. A Homebrew install puts
 it on your PATH, and `brew uninstall` removes it. If you installed from the
@@ -62,7 +63,9 @@ BrightSync writes to the unified log. To watch it, run:
 log stream --predicate 'subsystem == "cz.szypowi.brightsync"'
 ```
 
-To see the output in a terminal instead, run `brightsync --verbose`.
+To see the output in a terminal instead, quit the menu bar app and run
+`brightsync --verbose`. That command starts its own copy of the app, and two
+copies write to the same displays.
 
 ## Usage
 
@@ -83,8 +86,9 @@ When the menu bar icon is hidden, use this to get to Settings.
 
 The Settings window (menu bar icon > Settings…) controls launch at login, the
 menu bar icon, the clamshell brightness keys, and the brightness mapping
-curve. It reads and writes the `cz.szypowi.brightsync` defaults domain. You
-can change the same values with `defaults` from a script, and the changes
+curve. macOS manages launch at login, so only Settings and System Settings
+can change it. The other values live in the `cz.szypowi.brightsync` defaults
+domain. You can change them with `defaults` from a script, and the changes
 apply immediately without a restart. For example:
 
 ```sh
@@ -101,11 +105,13 @@ run `defaults delete cz.szypowi.brightsync <key>`. These are the keys:
 - `gamma` (`-float`) is the curve exponent that BrightSync applies to the
   internal brightness before the mapping. Values above 1 keep the external
   display dimmer in the midrange. Values below 1 keep it brighter.
-- `intervalMs` (`-int`) is the minimum time between DDC writes. Brightness
-  changes arrive in bursts because macOS ramps the brightness smoothly.
-  BrightSync sends only the most recent value at this rate. If your display
-  is unreliable under rapid DDC traffic, raise this value. Settings has no
-  control for this key, so use `defaults` to change it.
+- `intervalMs` (`-int`) is the wait in milliseconds after each write of a
+  brightness change. Brightness changes arrive in bursts because macOS ramps
+  the brightness smoothly. BrightSync sends only the most recent value at
+  this rate. If your display is unreliable under rapid DDC traffic, raise
+  this value. The default is 50. If the value is below 10, BrightSync does
+  not start. Settings has no control for this key, so use `defaults` to
+  change it.
 - `clamshellKeys` (`-bool`) makes BrightSync handle the brightness keys while
   the lid is closed. The default is `true`. See
   [Clamshell mode](#clamshell-mode).
@@ -172,7 +178,15 @@ When you open the lid, macOS controls the keys again.
    (through `AppleClamshellState`) and wake from sleep. First-match and
    terminate events for `DCPAVServiceProxy` report display attach and
    detach.
-5. In clamshell mode (no built-in display online), an active CGEvent tap
+5. Displays that wake from sleep or reconnect can drop the first write. For
+   this reason, BrightSync opens a settle window (a short period of read-back
+   checks). It opens one at startup, after a settings change, and after each
+   re-discovery. It also opens one after a display starts to reject writes.
+   In this window, BrightSync makes up to ten checks about one second apart.
+   Each check reads the luminance back. If the display did not keep the
+   value, BrightSync writes it again. A display that does not answer reads
+   gets the value again at each check.
+6. In clamshell mode (no built-in display online), an active CGEvent tap
    captures the brightness key events. BrightSync steps a virtual brightness
    through the same mapping and draws a short overlay with the step
    direction and percentage.
