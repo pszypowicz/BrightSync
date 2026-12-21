@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import CoreGraphics
+import CPrivateAPIs
 import Foundation
 
 /// Brightness key handling for clamshell mode.
@@ -17,18 +18,19 @@ import Foundation
 /// is requested once at startup; a grant made while the daemon runs is
 /// picked up through the distributed notification TCC posts on trust
 /// changes.
+@MainActor
 enum ClamshellKeyTap {
     // NX_SYSDEFINED and its aux-control-button subtype (IOKit/IOLLEvent.h),
     // plus the media key codes (IOKit/hidsystem/ev_keymap.h).
-    private static let systemDefinedEventType: UInt32 = 14
-    private static let auxControlButtonsSubtype: Int16 = 8
-    private static let brightnessUpKey = 2
-    private static let brightnessDownKey = 3
+    nonisolated private static let systemDefinedEventType: UInt32 = 14
+    nonisolated private static let auxControlButtonsSubtype: Int16 = 8
+    nonisolated private static let brightnessUpKey = 2
+    nonisolated private static let brightnessDownKey = 3
 
     // Touched only on the main queue.
-    nonisolated(unsafe) private static var tap: CFMachPort?
-    nonisolated(unsafe) private static var verbose = false
-    nonisolated(unsafe) private static var trustObserver: NSObjectProtocol?
+    private static var tap: CFMachPort?
+    private static var verbose = false
+    private static var trustObserver: NSObjectProtocol?
 
     /// Prompts for Accessibility if needed and installs the tap as soon as
     /// the permission allows. Needs the main run loop to be running.
@@ -61,7 +63,7 @@ enum ClamshellKeyTap {
     private static func attempt(prompt: Bool) -> Bool {
         guard tap == nil else { return true }
         let options = [
-            kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: prompt
+            BrightSyncAXTrustedCheckOptionPrompt() as String: prompt
         ] as CFDictionary
         guard AXIsProcessTrustedWithOptions(options) else {
             if prompt {
@@ -116,7 +118,7 @@ enum ClamshellKeyTap {
 
     /// True when the event is a brightness key press handled here and must
     /// not reach the rest of the system.
-    fileprivate static func consume(type: CGEventType, event: CGEvent) -> Bool {
+    nonisolated fileprivate static func consume(type: CGEventType, event: CGEvent) -> Bool {
         guard type.rawValue == systemDefinedEventType,
             let engine = SyncEngine.shared,
             engine.handlesBrightnessKeys,
@@ -131,21 +133,28 @@ enum ClamshellKeyTap {
         if (nsEvent.data1 & 0xFF00) >> 8 == 0x0A {
             let fine = nsEvent.modifierFlags.contains(.option)
                 && nsEvent.modifierFlags.contains(.shift)
-            if verbose {
-                log("event: brightness key \(keyCode == brightnessUpKey ? "up" : "down")\(fine ? " (fine)" : "")")
+            MainActor.assumeIsolated {
+                step(keyCode: keyCode, fine: fine)
             }
-            SyncEngine.shared?.stepBrightness(up: keyCode == brightnessUpKey, fine: fine)
         }
         // Swallow the key-up as well so nothing else reacts to half a press.
         return true
     }
+
+    private static func step(keyCode: Int, fine: Bool) {
+        if verbose {
+            log("event: brightness key \(keyCode == brightnessUpKey ? "up" : "down")\(fine ? " (fine)" : "")")
+        }
+        SyncEngine.shared?.stepBrightness(up: keyCode == brightnessUpKey, fine: fine)
+    }
 }
 
 /// Tap callback: passes everything through except brightness keys the engine
-/// claims, and revives the tap if the system disabled it.
+/// claims, and revives the tap if the system disabled it. The tap source is
+/// installed on the main run loop, so the callback runs on the main thread.
 private let brightnessKeyCallback: CGEventTapCallBack = { _, type, event, _ in
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-        ClamshellKeyTap.reenable()
+        MainActor.assumeIsolated { ClamshellKeyTap.reenable() }
         return Unmanaged.passUnretained(event)
     }
     return ClamshellKeyTap.consume(type: type, event: event) ? nil : Unmanaged.passUnretained(event)

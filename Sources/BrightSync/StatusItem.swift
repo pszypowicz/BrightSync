@@ -3,6 +3,7 @@ import AppKit
 /// The menu bar icon and its menu. `refresh()` is idempotent and keyed on
 /// the showMenuBarIcon setting, so the AppDelegate can call it on any
 /// settings change to create or remove the item live.
+@MainActor
 final class StatusItemController: NSObject {
     private var item: NSStatusItem?
 

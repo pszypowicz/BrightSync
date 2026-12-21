@@ -23,7 +23,11 @@ import Foundation
 /// it, or refuse the bus entirely for a few seconds. Every rescan therefore
 /// opens a settle window that reads the luminance back once per second and
 /// rewrites until the value sticks or the window runs out.
-final class SyncEngine {
+///
+/// Sendable by hand: `lock` guards the state shared across threads,
+/// registration and rescan scheduling run on the main actor, and settle
+/// state is touched only on the DDC queue.
+final class SyncEngine: @unchecked Sendable {
     /// Notification callbacks are C function pointers without context, so the
     /// engine is reachable through this global. Set once at startup.
     nonisolated(unsafe) static var shared: SyncEngine?
@@ -57,8 +61,8 @@ final class SyncEngine {
     /// DDC target to drive.
     private var clamshellActive = false
     // Registration state; touched only on the main queue.
-    private var registeredObserver: CGDirectDisplayID?
-    private var rescanWork: DispatchWorkItem?
+    @MainActor private var registeredObserver: CGDirectDisplayID?
+    @MainActor private var rescanWork: DispatchWorkItem?
 
     init(config: Config, verbose: Bool) {
         self._config = config
@@ -124,6 +128,7 @@ final class SyncEngine {
     /// steps (1/16, or 1/64 with Option+Shift) snapped to the step grid,
     /// written like any other brightness change, with the system bezel as
     /// feedback.
+    @MainActor
     func stepBrightness(up: Bool, fine: Bool) {
         let step = fine ? 1.0 / 64 : 1.0 / 16
         let current = lock.withLock { lastBrightness } ?? 0.5

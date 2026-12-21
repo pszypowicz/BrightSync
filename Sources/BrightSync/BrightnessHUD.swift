@@ -6,15 +6,16 @@ import CoreGraphics
 /// third-party callers, so the daemon shows its own short-lived pill - a sun
 /// icon that distinguishes brightening from darkening plus the luminance
 /// percentage, fading in and out quickly. Main queue only.
+@MainActor
 enum BrightnessHUD {
     private static let size = NSSize(width: 150, height: 56)
     private static let visibleFor: TimeInterval = 0.7
 
     // Created lazily on first show; touched only on the main queue.
-    nonisolated(unsafe) private static var panel: NSPanel?
-    nonisolated(unsafe) private static var icon: NSImageView?
-    nonisolated(unsafe) private static var label: NSTextField?
-    nonisolated(unsafe) private static var hideWork: DispatchWorkItem?
+    private static var panel: NSPanel?
+    private static var icon: NSImageView?
+    private static var label: NSTextField?
+    private static var hideWork: DispatchWorkItem?
 
     static func show(percent: Double, brightening: Bool, on display: CGDirectDisplayID) {
         let panel = panel ?? makePanel()
@@ -45,7 +46,9 @@ enum BrightnessHUD {
                 panel.animator().alphaValue = 0
             }, completionHandler: {
                 // Skip the hide if a newer show already raised the alpha.
-                if panel.alphaValue < 0.01 { panel.orderOut(nil) }
+                MainActor.assumeIsolated {
+                    if panel.alphaValue < 0.01 { panel.orderOut(nil) }
+                }
             })
         }
         hideWork = work

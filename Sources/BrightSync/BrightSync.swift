@@ -49,7 +49,7 @@ struct BrightSync: ParsableCommand {
 
     /// NSApplication.delegate is unretained, so the shell keeps its delegate
     /// alive here.
-    nonisolated(unsafe) private static var delegate: AppDelegate?
+    @MainActor private static var delegate: AppDelegate?
 
     func run() throws {
         if let value = setInternal {
@@ -65,6 +65,12 @@ struct BrightSync: ParsableCommand {
             return
         }
 
+        // ArgumentParser invokes the synchronous command on the main thread.
+        try MainActor.assumeIsolated { try runSync() }
+    }
+
+    @MainActor
+    private func runSync() throws {
         Config.registerDefaults()
         let config: Config
         do {

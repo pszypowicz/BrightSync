@@ -17,4 +17,7 @@ CF_RETURNS_RETAINED IOAVServiceRef IOAVServiceCreateWithService(CFAllocatorRef a
 IOReturn IOAVServiceReadI2C(IOAVServiceRef service, uint32_t chipAddress, uint32_t offset, void *outputBuffer, uint32_t outputBufferSize);
 IOReturn IOAVServiceWriteI2C(IOAVServiceRef service, uint32_t chipAddress, uint32_t dataAddress, void *inputBuffer, uint32_t inputBufferSize);
 
+// kAXTrustedCheckOptionPrompt, which Swift imports as mutable global storage.
+CFStringRef BrightSyncAXTrustedCheckOptionPrompt(void) CF_RETURNS_NOT_RETAINED;
+
 #endif
