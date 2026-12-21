@@ -53,8 +53,20 @@ if [[ "$(printf '%s\n%s\n' "$min_sdk" "$sdk" | sort -V | head -1)" != "$min_sdk"
   exit 1
 fi
 
-swift build -c release
+# The Swift driver links through clang with --sysroot, and clang reads the
+# SDK version from SDKSettings only for -isysroot. Without -isysroot the
+# binary records the deployment target as its SDK version, and frameworks
+# use that value to pick linked-on-or-after behavior.
+sdk_path="$(xcrun --sdk macosx --show-sdk-path)"
+swift build -c release \
+  -Xswiftc -Xclang-linker -Xswiftc -isysroot \
+  -Xswiftc -Xclang-linker -Xswiftc "$sdk_path"
 binary=".build/release/BrightSync"
+linked_sdk="$(vtool -show-build "$binary" | awk '$1 == "sdk" {print $2; exit}')"
+if [[ "$linked_sdk" != "$sdk" ]]; then
+  echo "error: binary records SDK ${linked_sdk:-none} but the build used SDK $sdk" >&2
+  exit 1
+fi
 version="$("$binary" --version)"
 
 # The version is compiled in by the BuildMetadata prebuild plugin, whose
