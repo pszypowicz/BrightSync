@@ -40,7 +40,8 @@ toggle in System Settings > General > Login Items & Extensions controls the
 same state. When macOS asks for Accessibility access, grant it. The clamshell
 brightness keys need it.
 
-To build and install from source, run:
+To build from source, you need Xcode 27.3 or newer with Swift 6.4. To build
+and install, run:
 
 ```sh
 scripts/install-app.sh
@@ -148,7 +149,7 @@ When you open the lid, macOS controls the keys again.
 
 ## Requirements and limitations
 
-- An Apple Silicon Mac with macOS 27.3 or newer. BrightSync sends DDC through
+- An Apple Silicon Mac with macOS 27 or newer. BrightSync sends DDC through
   the Apple DCP I2C service. Intel Macs need a different mechanism, such as
   [ddcctl](https://github.com/kfix/ddcctl).
 - The display must have DDC/CI enabled. This is usually a setting in the
