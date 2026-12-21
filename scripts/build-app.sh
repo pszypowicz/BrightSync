@@ -5,7 +5,8 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Build BrightSync.app from the SwiftPM release build.
+Build BrightSync.app from the SwiftPM release build. Needs Xcode 27.3 or
+newer (macOS 27.3 SDK, Swift 6.4).
 
 Usage: scripts/build-app.sh [--output <dir>] [--sign <identity>] [-h|--help]
 
@@ -42,6 +43,15 @@ done
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo"
+
+# Builds use the macOS 27.3 SDK (Xcode 27.3) or newer. Package.swift pins
+# Swift tools 6.4, which an older toolchain refuses on its own.
+min_sdk="27.3"
+sdk="$(xcrun --sdk macosx --show-sdk-version)"
+if [[ "$(printf '%s\n%s\n' "$min_sdk" "$sdk" | sort -V | head -1)" != "$min_sdk" ]]; then
+  echo "error: macOS SDK $sdk is older than $min_sdk; build with Xcode $min_sdk or newer" >&2
+  exit 1
+fi
 
 swift build -c release
 binary=".build/release/BrightSync"
